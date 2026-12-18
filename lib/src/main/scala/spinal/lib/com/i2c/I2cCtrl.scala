@@ -619,11 +619,12 @@ object I2cCtrl {
       txAck.enable  := False
       txAck.repeat  := True
       txAck.disableOnDataConflict := False
-
-      rxData.listen := False
-      rxAck.listen  := False
     }
 
+    when(bus.cmd.kind === I2cSlaveCmdMode.DROP){
+      rxData.valid := False
+      rxAck.valid  := False
+    }
 
     /**
       * Interrupt Controller
