@@ -517,6 +517,12 @@ object I2cCtrl {
       }
     }
 
+    if(genMaster) {
+      io.abort := masterLogic.drop
+    } else {
+      io.abort := False
+    }
+
 
     val dataCounter = RegInit(U"000")
     val inAckState  = RegInit(False)

@@ -120,6 +120,8 @@ case class I2cSlaveIo(g: I2cSlaveGenerics) extends Bundle {
   val bus    = master(I2cSlaveBus())
   val timeout = out Bool()
 
+  val abort   = in Bool()
+
   val internals = out(new Bundle {
     val inFrame = Bool()
     val sdaRead, sclRead = Bool()
@@ -279,6 +281,16 @@ class I2cSlave(g : I2cSlaveGenerics) extends Component{
     }
     ctrl.inFrame     := False
     ctrl.inFrameData := False
+  }
+
+  when(io.abort){
+    io.bus.cmd.kind := CmdMode.DROP
+
+    ctrl.inFrame     := False
+    ctrl.inFrameData := False
+
+    ctrl.sclWrite := True
+    ctrl.sdaWrite := True
   }
 
   io.internals.inFrame := ctrl.inFrame
