@@ -215,13 +215,16 @@ object I2cCtrl {
       val event  = RegNext(False) init(False)
       val listen = RegInit(False)
       val valid  = RegInit(False)
-      val value  = Reg(Bits(8 bits))
+      val value  = Reg(Bits(8 bits)) init(0)
+
+      val assembly = Reg(Bits(8 bits)) init(0)
 
       busCtrlWithOffset.write(listen, address = 0x08, bitOffset = 9)
       busCtrlWithOffset.read(valid,   address = 0x08, bitOffset = 8)
       busCtrlWithOffset.read(value,   address = 0x08, bitOffset = 0)
 
-      valid clearWhen(busCtrlWithOffset.isReading(0x08))
+      val consume = busCtrlWithOffset.isReading(0x08)
+      valid clearWhen(consume)
     }
 
 
@@ -234,7 +237,8 @@ object I2cCtrl {
       busCtrlWithOffset.read(valid,   address = 0x0C, bitOffset = 8)
       busCtrlWithOffset.read(value,   address = 0x0C, bitOffset = 0)
 
-      valid clearWhen(busCtrlWithOffset.isReading(0x0C))
+      val consume = busCtrlWithOffset.isReading(0x0C)
+      valid clearWhen(consume)
     }
 
 
@@ -288,11 +292,11 @@ object I2cCtrl {
       when(rxData.event){
         switch(state){
           is(0){
-            byte0 := rxData.value
+            byte0 := rxData.assembly
             state := 1
           }
           is(1){
-            byte1 := rxData.value
+            byte1 := rxData.assembly
             state := 2
           }
         }
@@ -565,7 +569,7 @@ object I2cCtrl {
       }
       is(I2cSlaveCmdMode.READ){
         when(!inAckState) {
-          rxData.value(7 - dataCounter) := bus.cmd.data
+          rxData.assembly(7 - dataCounter) := bus.cmd.data
           dataCounter := dataCounter + 1
 
           when(bus.rsp.data =/= bus.cmd.data){
@@ -573,7 +577,10 @@ object I2cCtrl {
             txAck.enable  clearWhen(txAck.disableOnDataConflict)
           }
           when(dataCounter === 7){
-            rxData.valid setWhen(rxData.listen)
+            when(rxData.listen && (!rxData.valid || rxData.consume)) {
+              rxData.value := rxData.assembly(7 downto 1) ## bus.cmd.data
+              rxData.valid := True
+            }
             rxData.event := True
             inAckState   := True
             when(txData.valid && !txData.repeat) {
@@ -581,8 +588,10 @@ object I2cCtrl {
             }
           }
         } otherwise {
-          rxAck.valid setWhen(rxAck.listen)
-          rxAck.value := bus.cmd.data
+          when(rxAck.listen && (!rxAck.valid || rxAck.consume)){
+            rxAck.value := bus.cmd.data
+            rxAck.valid := True
+          }
           inAckState  := False
           wasntAck    := bus.cmd.data
 
