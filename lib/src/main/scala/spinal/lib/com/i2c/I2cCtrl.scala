@@ -351,7 +351,7 @@ object I2cCtrl {
           val trigger = False
         }
         always {
-          when(drop || (!isActive(IDLE) && (bus.cmd.kind === I2cSlaveCmdMode.DROP || io.timeout))) {
+          when(drop || (!isActive(IDLE) && bus.cmd.kind === I2cSlaveCmdMode.DROP)) {
             start := False
             stop := False
             drop := False
@@ -670,10 +670,12 @@ object I2cCtrl {
     busCtrlWithOffset.drive(config.timeout,  0x2C) randBoot()
     busCtrlWithOffset.drive(config.tsuData , 0x30) randBoot()
 
-    val timeoutClear = RegNext(False)
+    val timeoutClear = RegNext(False) init False
     config.timeoutClear := timeoutClear
     busCtrlWithOffset.onWrite(0x2C)(timeoutClear := True)
-    if(genMaster) config.timeoutClear setWhen(!internals.inFrame && !masterLogic.fsm.isBusy)
+
+    val controllerBusy = if(genMaster) masterLogic.fsm.isBusy else False
+    config.timeoutClear setWhen(!internals.inFrame && !controllerBusy)
 
     busCtrlWithOffset.read(
       0x44,

@@ -264,29 +264,36 @@ class I2cSlave(g : I2cSlaveGenerics) extends Component{
   }
 
   val timeout = new Area{
-    val enabled = RegNext(io.config.timeout =/= 0)
+    val enabled = io.config.timeout =/= 0
     val counter = Reg(UInt(g.timeoutWidth)) init(0)
-    val tick    = enabled && counter === 0
 
-    counter := counter - 1
+    val reload = sclEdge.toggle ||
+      (!ctrl.inFrame && filter.scl && filter.sda) ||
+      io.config.timeoutClear
 
-    when(tick || sclEdge.toggle || (!ctrl.inFrame && filter.scl && filter.sda) || io.config.timeoutClear){
+    val tick = enabled && counter === 0 && !reload
+
+    when(reload || tick || !enabled){
       counter := io.config.timeout
+    } otherwise {
+      counter := counter - 1
     }
+
     io.timeout := tick
   }
 
   ctrl.rspFlush := detector.start || detector.stop || timeout.tick || io.abort
 
-  when(detector.stop || timeout.tick){
-    when(ctrl.inFrame) {
-      io.bus.cmd.kind := timeout.tick ? CmdMode.DROP | CmdMode.STOP
+  when(detector.stop){
+    when(ctrl.inFrame){
+      io.bus.cmd.kind := CmdMode.STOP
     }
+
     ctrl.inFrame     := False
     ctrl.inFrameData := False
   }
 
-  when(io.abort){
+  when(timeout.tick || io.abort){
     io.bus.cmd.kind := CmdMode.DROP
 
     ctrl.inFrame     := False
