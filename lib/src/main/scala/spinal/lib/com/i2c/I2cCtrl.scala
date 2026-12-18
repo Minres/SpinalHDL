@@ -231,7 +231,7 @@ object I2cCtrl {
     val rxAck = new Area {
       val listen = RegInit(False)
       val valid  = RegInit(False)
-      val value  = Reg(Bool())
+      val value  = RegInit(False)
 
       busCtrlWithOffset.write(listen, address = 0x0C, bitOffset = 9)
       busCtrlWithOffset.read(valid,   address = 0x0C, bitOffset = 8)
@@ -246,9 +246,9 @@ object I2cCtrl {
       val valid        = RegInit(True)
       val repeat       = RegInit(True)
       val enable       = RegInit(False)
-      val value        = Reg(Bits(8 bits))
+      val value        = Reg(Bits(8 bits)) init(0)
       val forceDisable = False
-      val disableOnDataConflict = Reg(Bool())
+      val disableOnDataConflict = RegInit(False)
 
       busCtrlWithOffset.write(0x00, 0 -> value, 10 -> repeat, 11 -> disableOnDataConflict)
       busCtrlWithOffset.readAndWrite(valid,  address = 0x00, bitOffset = 8)
@@ -260,9 +260,9 @@ object I2cCtrl {
       val valid    = RegInit(True)
       val repeat   = RegInit(True)
       val enable   = RegInit(False)
-      val value    = Reg(Bool())
+      val value    = RegInit(False)
       val forceAck = False
-      val disableOnDataConflict = Reg(Bool())
+      val disableOnDataConflict = RegInit(False)
 
       busCtrlWithOffset.write(0x04, 0 -> value, 10 -> repeat, 11 -> disableOnDataConflict)
       busCtrlWithOffset.readAndWrite(valid,  address = 0x04, bitOffset = 8)
@@ -287,7 +287,7 @@ object I2cCtrl {
       }
 
       val state        = RegInit(U"00")
-      val byte0, byte1 = Reg(Bits(8 bits))
+      val byte0, byte1 = Reg(Bits(8 bits)) init(0)
       val byte0Is10Bit = byte0(7 downto 3) === 0x1E
 
       when(rxData.event && !isMasterMode){
