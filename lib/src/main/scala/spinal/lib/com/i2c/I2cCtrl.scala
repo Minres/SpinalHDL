@@ -363,15 +363,14 @@ object I2cCtrl {
           }
         }
 
-        // Allow to catch up a start sequence until SCL is low.
-        val inFrameLate = Reg(Bool()) setWhen(!internals.sclRead) clearWhen(!internals.inFrame)
+        val busIdle = !internals.inFrame && internals.sdaRead && internals.sclRead
 
         val outOfSync = !internals.inFrame && (!internals.sdaRead || !internals.sclRead)
         val IDLE: State = new State with EntryPoint {
           whenIsActive {
             when(internals.inFrame.fall(False)){
               goto(TBUF)
-            } elsewhen(start && !inFrameLate){
+            } elsewhen(start && busIdle){
               txData.valid := False
               goto(START1)
             } elsewhen(recover){
