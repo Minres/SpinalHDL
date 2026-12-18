@@ -214,11 +214,12 @@ class I2cSlave(g : I2cSlaveGenerics) extends Component{
       val data   = Bool()
     }
 
+    val rspFlush    = Bool()
     val rspBufferIn = Stream(Rsp())
-    val rspBuffer   = rspBufferIn.stage() //Store rsp transaction
+    val rspBuffer   = rspBufferIn.m2sPipe(flush = rspFlush)
     val rspAhead    = rspBuffer.valid ? rspBuffer.asFlow | rspBufferIn.asFlow
 
-    rspBufferIn.valid  := io.bus.rsp.valid
+    rspBufferIn.valid := io.bus.rsp.valid && !rspFlush
     rspBufferIn.enable := io.bus.rsp.enable
     rspBufferIn.data   := io.bus.rsp.data
     rspBuffer.ready    := False
@@ -228,7 +229,7 @@ class I2cSlave(g : I2cSlaveGenerics) extends Component{
     io.bus.cmd.data := filter.sda
 
     // Send & Receive bit data
-    when(inFrame) {
+    when(inFrame && !rspFlush) {
       when(sclEdge.rise) {
         io.bus.cmd.kind := CmdMode.READ
       }
@@ -274,6 +275,8 @@ class I2cSlave(g : I2cSlaveGenerics) extends Component{
     }
     io.timeout := tick
   }
+
+  ctrl.rspFlush := detector.start || detector.stop || timeout.tick || io.abort
 
   when(detector.stop || timeout.tick){
     when(ctrl.inFrame) {
