@@ -269,6 +269,7 @@ object I2cCtrl {
       busCtrlWithOffset.readAndWrite(enable, address = 0x04, bitOffset = 9)
     }
 
+    val isMasterMode = Bool()
 
     /**
       * Address filtering
@@ -289,7 +290,7 @@ object I2cCtrl {
       val byte0, byte1 = Reg(Bits(8 bits))
       val byte0Is10Bit = byte0(7 downto 3) === 0x1E
 
-      when(rxData.event){
+      when(rxData.event && !isMasterMode){
         switch(state){
           is(0){
             byte0 := rxData.assembly
@@ -302,12 +303,12 @@ object I2cCtrl {
         }
       }
 
-      when(frameReset){
+      when(frameReset || isMasterMode){
         state := 0
       }
 
-      val hits = addresses.map(address => address.enable && Mux(!address.is10Bit,(byte0 >> 1) === address.value(6 downto 0) && state =/= 0, (byte0(2 downto 1) ## byte1) === address.value && state === 2))
-      txAck.forceAck setWhen(byte0Is10Bit && state === 1 && addresses.map(address => address.enable && address.is10Bit && byte0(2 downto 1) === address.value(9 downto 8)).orR)
+      val hits = addresses.map(address => !isMasterMode && address.enable && Mux(!address.is10Bit,(byte0 >> 1) === address.value(6 downto 0) && state =/= 0, (byte0(2 downto 1) ## byte1) === address.value && state === 2))
+      txAck.forceAck setWhen(!isMasterMode && byte0Is10Bit && state === 1 && addresses.map(address => address.enable && address.is10Bit && byte0(2 downto 1) === address.value(9 downto 8)).orR)
       busCtrlWithOffset.read(hits.asBits, 0x80, 0)
       busCtrlWithOffset.read(byte0.lsb,   0x84, 0)
 
@@ -551,7 +552,7 @@ object I2cCtrl {
     }
 
 
-    val isMasterMode = if(masterLogic != null) masterLogic.fsm.isBusy else False
+    isMasterMode := (if(masterLogic != null) masterLogic.fsm.isBusy else False)
 
     when(wasntAck && !isMasterMode){
       bus.rsp.valid  := bus.cmd.kind === I2cSlaveCmdMode.DRIVE
